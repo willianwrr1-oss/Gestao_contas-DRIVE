@@ -751,6 +751,43 @@ class MegaProvider(
         ensure(true)
     }
 
+    // ---- mover ----
+
+    override val canMove get() = true
+
+    override suspend fun move(file: CloudFile, targetId: String?) {
+        ensure(true)
+        val n = node(file)
+        val target = targetId ?: rootH
+        if (target.isEmpty() || target !in nodes) throw IOException("A pasta de destino não foi encontrada. Atualize e tente de novo.")
+        if (n.p == target) throw IOException("O item já está nesta pasta.")
+        var cur = nodes[target]
+        var guard = 0
+        while (cur != null && guard++ < 200) {
+            if (cur.h == n.h) throw IOException("Não dá para mover uma pasta para dentro dela mesma.")
+            cur = nodes[cur.p]
+        }
+        api.call(JSONObject().put("a", "m").put("n", n.h).put("t", target).withShareKeys(target, subtree(n)))
+        mutex.withLock {
+            created.remove(n.h)
+            nodes = nodes + (n.h to MegaNode(n.h, target, n.t, n.name, n.size, n.ts, n.aesKey, n.nonce, n.restoreTo, n.key))
+        }
+        // O item já foi movido: falhar ao reler a lista não pode ser contado como erro.
+        lastRefresh = 0L
+    }
+
+    /** O item e tudo o que está dentro dele. */
+    private fun subtree(n: MegaNode): List<MegaNode> {
+        val children = nodes.values.groupBy { it.p }
+        val items = ArrayList<MegaNode>()
+        var level = listOf(n)
+        while (level.isNotEmpty()) {
+            items.addAll(level)
+            level = level.flatMap { children[it.h].orEmpty() }
+        }
+        return items
+    }
+
     // ---- compartilhar ----
     // O link da Mega leva a chave que abre os arquivos: a do próprio arquivo ou, na pasta, uma chave de
     // compartilhamento que precisa ser entregue à Mega junto com a de cada item, cifrada com ela.
@@ -788,18 +825,33 @@ class MegaProvider(
         }
     }
 
-    /** Item novo dentro de pasta compartilhada: sem isto, quem tem o link veria o item sem conseguir abrir. */
-    private fun JSONObject.withShareKeys(parent: String, handle: String, key: ByteArray): JSONObject {
+    /** Pastas compartilhadas acima de `parent` (inclusive). */
+    private fun sharesAbove(parent: String): List<String> {
         val shares = ArrayList<String>()
         var cur = nodes[parent]
         while (cur != null && shares.size < 50) {
             if (cur.h in shareKeys && (cur.h in exported || !outShares[cur.h].isNullOrEmpty())) shares.add(cur.h)
             cur = nodes[cur.p]
         }
-        if (shares.isEmpty()) return this
+        return shares
+    }
+
+    /** Item que entra em pasta compartilhada: sem isto, quem tem o link veria o item sem conseguir abrir. */
+    private fun JSONObject.withShareKeys(parent: String, handle: String, key: ByteArray): JSONObject =
+        withShareKeys(sharesAbove(parent), listOf(handle to key))
+
+    private fun JSONObject.withShareKeys(parent: String, items: List<MegaNode>): JSONObject =
+        withShareKeys(sharesAbove(parent), items.mapNotNull { n -> n.key?.let { n.h to it } })
+
+    private fun JSONObject.withShareKeys(shares: List<String>, items: List<Pair<String, ByteArray>>): JSONObject {
+        if (shares.isEmpty() || items.isEmpty()) return this
+        val ids = JSONArray()
         val keys = JSONArray()
-        shares.forEachIndexed { i, s -> keys.put(i).put(0).put(MegaCrypto.b64e(MegaCrypto.ecb(shareKeys.getValue(s), key, true))) }
-        return put("cr", JSONArray().put(JSONArray(shares)).put(JSONArray().put(handle)).put(keys))
+        items.forEachIndexed { j, (handle, key) ->
+            ids.put(handle)
+            shares.forEachIndexed { i, s -> keys.put(i).put(j).put(MegaCrypto.b64e(MegaCrypto.ecb(shareKeys.getValue(s), key, true))) }
+        }
+        return put("cr", JSONArray().put(JSONArray(shares)).put(ids).put(keys))
     }
 
     private fun node(file: CloudFile) = nodes[file.id] ?: throw IOException("Item não encontrado na Mega.")

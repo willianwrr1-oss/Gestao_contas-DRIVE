@@ -48,6 +48,13 @@ interface CloudProvider {
     /** Botão Atualizar: descarta o que estiver guardado em memória. Pode devolver um resumo para mostrar na tela. */
     suspend fun refresh(): String? = null
 
+    // ---- mover (dentro da mesma conta) ----
+
+    val canMove: Boolean get() = false
+
+    /** Move um arquivo ou pasta. `targetId == null` significa a raiz. */
+    suspend fun move(file: CloudFile, targetId: String?) { throw IOException("Esta conta não move arquivos.") }
+
     // ---- compartilhar (o celular não oferece) ----
 
     /** Permissões que o link pode ter; lista vazia = não compartilha por link. */

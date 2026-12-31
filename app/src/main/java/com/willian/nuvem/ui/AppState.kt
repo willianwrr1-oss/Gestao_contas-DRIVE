@@ -289,6 +289,31 @@ class BrowserController(val account: Account, private val scope: CoroutineScope)
         }
     }
 
+    /** Move um item para outra pasta da mesma conta. */
+    fun move(f: CloudFile, targetId: String?, targetName: String) {
+        scope.launch {
+            val busy = Transfer("Movendo “${f.name}”…", null)
+            if (transfer == null) transfer = busy
+            try {
+                provider.move(f, targetId)
+                onMessage("Movido para $targetName.")
+                // Sai das listas guardadas; a da pasta de destino é lida de novo.
+                folderCache.remove(targetId.orEmpty())
+                folderCache.keys.toList().forEach { k ->
+                    folderCache[k] = folderCache.getValue(k).filter { it.id != f.id }
+                }
+                if (currentId != targetId) items = items.filter { it.id != f.id }
+                load()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                onMessage("Não foi possível mover: ${e.message}")
+            } finally {
+                if (transfer === busy) transfer = null
+            }
+        }
+    }
+
     fun mkdir(name: String) {
         scope.launch {
             // Guarda a pasta onde o pedido foi feito e mostra a barra de andamento enquanto a nuvem responde.

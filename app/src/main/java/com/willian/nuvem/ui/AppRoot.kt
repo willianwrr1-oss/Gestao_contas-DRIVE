@@ -122,6 +122,15 @@ fun AppRoot(
                 }
             }
         }
+        MoveTarget.current?.let { (account, file) ->
+            key(account.id, file.id) {
+                MoveDialog(
+                    account, file,
+                    onMove = { id, name -> vm.browser(account).move(file, id, name); MoveTarget.current = null },
+                    onClose = { MoveTarget.current = null }
+                )
+            }
+        }
         ShareTarget.current?.let { (account, file) ->
             key(account.id, file.id) { ShareDialog(account, file) { ShareTarget.current = null } }
         }

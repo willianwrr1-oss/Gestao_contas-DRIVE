@@ -386,6 +386,7 @@ private fun FileRow(account: Account, f: CloudFile, onClick: () -> Unit, onDownl
                         )
                         FavoriteMenuItem(account, f) { menu = false }
                     }
+                    MoveMenuItem(account, f) { menu = false }
                     ShareMenuItem(account, f) { menu = false }
                     DropdownMenuItem(
                         text = { Text("Mover para a lixeira") },
@@ -478,6 +479,7 @@ private fun FolderCard(account: Account, f: CloudFile, onClick: () -> Unit, onTr
                 Box {
                     IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "Opções") }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        MoveMenuItem(account, f) { menu = false }
                         ShareMenuItem(account, f) { menu = false }
                         DropdownMenuItem(
                             text = { Text("Mover para a lixeira") },

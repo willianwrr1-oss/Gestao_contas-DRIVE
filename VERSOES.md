@@ -4,6 +4,9 @@ A versão do app é o primeiro título `## x.y.z` deste arquivo. O texto abaixo 
 aparece como "O que mudou" na tela Atualização e na Release do GitHub.
 Para lançar uma versão nova: escreva um novo título no topo (sempre acima dos antigos) e salve.
 
+## 1.18.0
+- Mover arquivos e pastas para outra pasta da mesma conta no OneDrive, Google Drive e Mega (menu ⋮ › Mover para…).
+
 ## 1.17.1
 - Player de vídeo: a barra de cima agora tem duas linhas, o nome do arquivo na primeira e os botões na segunda.
 

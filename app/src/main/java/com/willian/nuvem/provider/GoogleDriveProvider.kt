@@ -151,6 +151,25 @@ class GoogleDriveProvider(override val account: Account, private val auth: OAuth
         json(Request.Builder().url("$api/files/trash").delete())
     }
 
+    // ---- mover ----
+
+    override val canMove get() = true
+
+    override suspend fun move(file: CloudFile, targetId: String?) {
+        // O Drive troca de pasta retirando a atual e acrescentando a nova, na mesma chamada.
+        val parents = json(Request.Builder().url("$api/files/${file.id}?fields=parents")).optJSONArray("parents")
+        val old = (0 until (parents?.length() ?: 0)).map { parents!!.getString(it) }
+        // "root" é um apelido: para comparar é preciso o identificador verdadeiro.
+        val target = targetId ?: json(Request.Builder().url("$api/files/root?fields=id")).getString("id")
+        if (target in old) throw IOException("O item já está nesta pasta.")
+        val url = "$api/files/${file.id}".toHttpUrl().newBuilder()
+            .addQueryParameter("addParents", target)
+            .apply { if (old.isNotEmpty()) addQueryParameter("removeParents", old.joinToString(",")) }
+            .addQueryParameter("fields", "id,parents")
+            .build()
+        json(Request.Builder().url(url).patch("{}".toRequestBody(Net.JSON)))
+    }
+
     // ---- compartilhar ----
 
     override val shareRoles get() = ShareRole.entries.toList()

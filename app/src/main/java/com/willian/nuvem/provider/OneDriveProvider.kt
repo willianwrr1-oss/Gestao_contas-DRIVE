@@ -150,6 +150,22 @@ class OneDriveProvider(override val account: Account, private val auth: OAuthSes
     override suspend fun deleteForever(file: CloudFile): Unit = throw IOException("Exclua pelo site do OneDrive.")
     override suspend fun emptyTrash(): Unit = throw IOException("Esvazie pelo site do OneDrive.")
 
+    // ---- mover ----
+
+    override val canMove get() = true
+
+    override suspend fun move(file: CloudFile, targetId: String?) {
+        val target = targetId ?: json(Request.Builder().url("$api/me/drive/root?\$select=id")).getString("id")
+        val body = JSONObject().put("parentReference", JSONObject().put("id", target)).toString()
+        val b = Request.Builder().url("$api/me/drive/items/${file.id}").patch(body.toRequestBody(Net.JSON))
+        withContext(Dispatchers.IO) {
+            exec(b).use { r ->
+                if (r.code == 409) throw IOException("Já existe um item com este nome na pasta de destino.")
+                if (!r.isSuccessful) throw Net.error(r)
+            }
+        }
+    }
+
     // ---- compartilhar ----
 
     override val shareRoles get() = ShareRole.entries.toList()

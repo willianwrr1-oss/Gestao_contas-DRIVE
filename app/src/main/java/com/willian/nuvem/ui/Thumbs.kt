@@ -118,6 +118,7 @@ fun GridItem(
                         )
                         FavoriteMenuItem(account, f) { menu = false }
                     }
+                    MoveMenuItem(account, f) { menu = false }
                     ShareMenuItem(account, f) { menu = false }
                     DropdownMenuItem(
                         text = { Text("Mover para a lixeira") },
